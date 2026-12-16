@@ -13,9 +13,10 @@ resource "databricks_catalog" "this" {
 
   lifecycle {
     # Terraform cannot recreate a catalog on Default Storage, so never let it
-    # destroy one. The storage path is chosen by Databricks, not by this code.
+    # destroy one. Databricks sets the storage path and the default properties,
+    # not this code.
     prevent_destroy = true
-    ignore_changes  = [storage_root]
+    ignore_changes  = [storage_root, properties]
   }
 }
 
