@@ -7,3 +7,8 @@ variable "environment" {
     error_message = "environment must be dev or prod."
   }
 }
+
+variable "account_id" {
+  description = "Databricks account ID. Not a secret; access rules for service principals are named after it."
+  type        = string
+}
