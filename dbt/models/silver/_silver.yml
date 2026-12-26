@@ -1,0 +1,78 @@
+version: 2
+
+models:
+  - name: grid_operators
+    description: The 15 grid operators with nuclear reactors, with the time zone each reports in.
+    columns:
+      - name: grid_operator_code
+        data_tests: [unique, not_null]
+      - name: time_zone
+        data_tests: [not_null]
+
+  - name: grid_fuel_hourly
+    description: "Grain: one row per grid operator, fuel and hour (UTC, hour ending)."
+    columns:
+      - name: grid_fuel_hour_key
+        data_tests: [unique, not_null]
+      - name: grid_operator_code
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('grid_operators')
+                field: grid_operator_code
+      - name: fuel_code
+        description: EIA fuel code. Some codes have had two names, so only the code is kept.
+        data_tests: [not_null]
+      - name: local_date
+        description: The grid operator's local date, matching EIA's "Data Date".
+        data_tests: [not_null]
+
+  - name: grid_region_hourly
+    description: "Grain: one row per grid operator and hour (UTC, hour ending)."
+    columns:
+      - name: grid_hour_key
+        data_tests: [unique, not_null]
+      - name: grid_operator_code
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('grid_operators')
+                field: grid_operator_code
+      - name: local_date
+        data_tests: [not_null]
+
+  - name: reactor_outages_daily
+    description: "Grain: one row per reactor and day."
+    columns:
+      - name: reactor_day_key
+        data_tests: [unique, not_null]
+      - name: reactor_id
+        description: Plant ID and generator ID, e.g. 46-1 for Browns Ferry unit 1.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('nuclear_generators_monthly')
+                field: reactor_id
+      - name: capacity_mw
+        data_tests: [not_null]
+      - name: outage_mw
+        data_tests: [not_null]
+
+  - name: nuclear_generators_monthly
+    description: "Grain: one row per nuclear generator and month."
+    columns:
+      - name: generator_month_key
+        data_tests: [unique, not_null]
+      - name: grid_operator_code
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('grid_operators')
+                field: grid_operator_code
+      - name: status_code
+        description: "OP operating, OA out of service but expected back, OS out of service."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["OP", "OA", "OS"]

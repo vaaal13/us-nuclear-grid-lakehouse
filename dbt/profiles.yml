@@ -1,0 +1,25 @@
+# No secrets here: the transformer's login comes from environment variables
+# (.env locally, secrets in Airflow and GitHub Actions).
+nuclear_grid:
+  target: dev
+  outputs:
+    dev:
+      type: databricks
+      host: "{{ env_var('DATABRICKS_HOST') | replace('https://', '') }}"
+      http_path: /sql/1.0/warehouses/be1391f86b66391e
+      catalog: nuclear_dev
+      schema: silver
+      auth_type: oauth
+      client_id: "{{ env_var('TRANSFORMER_CLIENT_ID') }}"
+      client_secret: "{{ env_var('TRANSFORMER_CLIENT_SECRET') }}"
+      threads: 4
+    prod:
+      type: databricks
+      host: "{{ env_var('DATABRICKS_HOST') | replace('https://', '') }}"
+      http_path: /sql/1.0/warehouses/be1391f86b66391e
+      catalog: nuclear_prod
+      schema: silver
+      auth_type: oauth
+      client_id: "{{ env_var('TRANSFORMER_CLIENT_ID') }}"
+      client_secret: "{{ env_var('TRANSFORMER_CLIENT_SECRET') }}"
+      threads: 4

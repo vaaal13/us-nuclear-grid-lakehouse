@@ -1,0 +1,20 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: Raw EIA data loaded by the bronze job. Every value is text, as EIA sent it.
+    schema: bronze
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: {count: 2, period: day}
+        error_after: {count: 4, period: day}
+    tables:
+      - name: fuel_type_hourly
+        description: Hourly net generation by fuel type, one row per grid operator, fuel and hour.
+      - name: region_hourly
+        description: Hourly demand (D), net generation (NG) and total interchange (TI) per grid operator.
+      - name: nuclear_outages_daily
+        description: Daily capacity and outage for every US nuclear reactor.
+      - name: nuclear_generators_monthly
+        description: Monthly inventory of nuclear generators, including each one's grid operator.

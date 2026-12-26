@@ -1,0 +1,13 @@
+name: nuclear_grid
+version: "1.0.0"
+profile: nuclear_grid
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+models:
+  nuclear_grid:
+    silver:
+      +schema: silver
+      +materialized: table
