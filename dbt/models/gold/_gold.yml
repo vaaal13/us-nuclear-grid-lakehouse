@@ -1,0 +1,124 @@
+version: 2
+
+models:
+  - name: dim_grid_operator
+    description: "Grain: one row per grid operator. Fleet figures count reactors operating in EIA's latest inventory."
+    columns:
+      - name: grid_operator_code
+        data_tests: [unique, not_null]
+
+  - name: dim_reactor
+    description: "Grain: one row per reactor, as of EIA's latest monthly inventory."
+    columns:
+      - name: reactor_id
+        data_tests: [unique, not_null]
+      - name: grid_operator_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_grid_operator')
+                field: grid_operator_code
+
+  - name: dim_date
+    description: "Grain: one row per day."
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: fct_reactor_daily
+    description: "Grain: one row per reactor and day."
+    columns:
+      - name: reactor_day_key
+        data_tests: [unique, not_null]
+      - name: reactor_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_reactor')
+                field: reactor_id
+      - name: grid_operator_code
+        data_tests: [not_null]
+      - name: date_day
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: is_in_outage
+        description: At least half the reactor's capacity was out that day.
+
+  - name: fct_outage_event
+    description: "Grain: one row per continuous outage (consecutive report days with at least half the reactor out)."
+    columns:
+      - name: outage_event_key
+        data_tests: [unique, not_null]
+      - name: reactor_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_reactor')
+                field: reactor_id
+      - name: started_before_data
+        description: The outage was already running on the first day of the data, so its real start is unknown.
+      - name: is_ongoing
+        description: The outage was still running on the last day of the data.
+
+  - name: fct_grid_hourly
+    description: "Grain: one row per grid operator, fuel and hour (UTC, hour ending)."
+    columns:
+      - name: grid_fuel_hour_key
+        data_tests: [unique, not_null]
+      - name: grid_operator_code
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_grid_operator')
+                field: grid_operator_code
+      - name: fuel_name
+        description: Every fuel code EIA sends must have a name here, or this test fails.
+        data_tests: [not_null]
+      - name: fuel_group
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Nuclear", "Gas", "Coal", "Hydro", "Wind", "Solar", "Storage", "Other"]
+
+  - name: fct_grid_demand_hourly
+    description: "Grain: one row per grid operator and hour (UTC, hour ending)."
+    columns:
+      - name: grid_hour_key
+        data_tests: [unique, not_null]
+      - name: grid_operator_code
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_grid_operator')
+                field: grid_operator_code
+      - name: interchange_mw
+        description: Positive = the grid exported power that hour.
+
+  - name: agg_outage_replacement
+    description: >
+      Grain: one row per grid operator and outage day. Compares each outage day
+      with similar days nearby to show what replaced the lost nuclear power.
+      Share of loss covered by a source = sum of its change / sum of nuclear_lost_mw.
+    columns:
+      - name: grid_outage_day_key
+        data_tests: [unique, not_null]
+      - name: grid_operator_code
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_grid_operator')
+                field: grid_operator_code
+      - name: date_day
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: is_matched
+        description: At least 3 comparable days were found. The comparison columns are empty otherwise.
+      - name: net_exports_drop_mw
+        description: How much less the grid exported than on comparable days. Positive = it exported less or imported more.

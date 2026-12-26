@@ -6,8 +6,16 @@ model-paths: ["models"]
 macro-paths: ["macros"]
 test-paths: ["tests"]
 
+vars:
+  # Outage-day comparison (agg_outage_replacement). Explained in that model.
+  baseline_window_days: 60
+  min_baseline_days: 3
+
 models:
   nuclear_grid:
     silver:
       +schema: silver
+      +materialized: table
+    gold:
+      +schema: gold
       +materialized: table
