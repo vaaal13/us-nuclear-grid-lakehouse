@@ -1,0 +1,5 @@
+# Only pyproject.toml and uv.lock go into the Airflow image. Everything else
+# (code, data, secrets) is mounted at run time, so keep the build context small.
+*
+!pyproject.toml
+!uv.lock

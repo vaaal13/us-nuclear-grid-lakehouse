@@ -38,3 +38,15 @@ resource "databricks_job" "bronze_load" {
 
   depends_on = [databricks_access_control_rule_set.loader]
 }
+
+# Airflow triggers this job with the loader's login, so the loader needs to
+# see and run it. CAN_MANAGE_RUN allows starting and cancelling runs, but not
+# changing the job itself, which stays with Terraform.
+resource "databricks_permissions" "bronze_load" {
+  job_id = databricks_job.bronze_load.id
+
+  access_control {
+    service_principal_name = databricks_service_principal.loader.application_id
+    permission_level       = "CAN_MANAGE_RUN"
+  }
+}
