@@ -4,6 +4,10 @@
 #
 # Start it from this folder:  docker compose up -d
 # The UI is at http://localhost:8081, reachable from this Mac only.
+#
+# Settings and secrets come from airflow/.env, a link to the environment the
+# pipeline should load: ../.env.prod for prod (the daily pipeline) or ../.env
+# for dev. Neither file is in git.
 
 # A fixed project name, so this stack never takes over another project's
 # containers that also live in a folder called airflow/.
@@ -14,8 +18,8 @@ x-airflow-common: &airflow-common
     context: ..
     dockerfile: airflow/Dockerfile
   image: nuclear-grid-airflow:3.4.1
-  # EIA key and the loader and transformer logins, from the project's .env.
-  env_file: ../.env
+  # EIA key, the loader and transformer logins, and Airflow's encryption key.
+  env_file: .env
   environment: &airflow-common-env
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:airflow@postgres/airflow
@@ -27,7 +31,7 @@ x-airflow-common: &airflow-common
     # No login screen: the UI only listens on this Mac (see ports below).
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
     # Which catalog the pipeline loads: nuclear_dev or nuclear_prod.
-    PIPELINE_ENV: dev
+    PIPELINE_ENV: ${PIPELINE_ENV:-dev}
     # The Databricks login the bronze job is triggered with: the loader.
     AIRFLOW_CONN_DATABRICKS_LOADER: >-
       {"conn_type": "databricks", "host": "${DATABRICKS_HOST}",
