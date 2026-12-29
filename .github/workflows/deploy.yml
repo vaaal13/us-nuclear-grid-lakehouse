@@ -1,0 +1,42 @@
+# Deploys dbt to prod after every merge to main that changes the models.
+# Runs as the prod transformer, whose login only the protected prod
+# environment can read, and only for the main branch.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "dbt/**"
+      - ".github/workflows/deploy.yml"
+      - ".github/actions/setup-dbt-fusion/**"
+  # Lets you rerun a deploy by hand from the Actions tab.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, and a newer merge waits instead of cancelling one
+# that's halfway through rebuilding prod.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  dbt-prod:
+    name: dbt build in prod
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: prod
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      TRANSFORMER_CLIENT_ID: ${{ secrets.TRANSFORMER_CLIENT_ID }}
+      TRANSFORMER_CLIENT_SECRET: ${{ secrets.TRANSFORMER_CLIENT_SECRET }}
+    defaults:
+      run:
+        working-directory: dbt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-dbt-fusion
+      # Same models and tests CI just passed, now built in nuclear_prod.
+      - run: dbt build --target prod
