@@ -13,4 +13,7 @@ module "environment" {
 
   environment = "dev"
   account_id  = "62f893f4-df5a-431b-860c-d6e976c967e6"
+
+  # Pull requests are built and tested in dev, never in prod.
+  create_ci_identity = true
 }

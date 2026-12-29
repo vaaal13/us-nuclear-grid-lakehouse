@@ -1,5 +1,5 @@
-# No secrets here: the transformer's login comes from environment variables
-# (.env locally, secrets in Airflow and GitHub Actions).
+# No secrets here: logins come from environment variables (.env locally,
+# secrets in Airflow and GitHub Actions).
 nuclear_grid:
   target: dev
   outputs:
@@ -22,4 +22,16 @@ nuclear_grid:
       auth_type: oauth
       client_id: "{{ env_var('TRANSFORMER_CLIENT_ID') }}"
       client_secret: "{{ env_var('TRANSFORMER_CLIENT_SECRET') }}"
+      threads: 4
+    # Pull request builds, as the CI identity: reads dev bronze, writes only to
+    # its own schemas. DBT_CI_SCHEMA is set by the workflow, e.g. ci_pr_12.
+    ci:
+      type: databricks
+      host: "{{ env_var('DATABRICKS_HOST') | replace('https://', '') }}"
+      http_path: /sql/1.0/warehouses/be1391f86b66391e
+      catalog: nuclear_dev
+      schema: "{{ env_var('DBT_CI_SCHEMA', 'ci_local') }}"
+      auth_type: oauth
+      client_id: "{{ env_var('CI_CLIENT_ID', '') }}"
+      client_secret: "{{ env_var('CI_CLIENT_SECRET', '') }}"
       threads: 4

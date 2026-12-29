@@ -1,0 +1,73 @@
+# Checks every pull request to main. All three jobs must pass before merging.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the run that's still going.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  python-tests:
+    name: Python tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # PySpark needs Java for the bronze tests.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.12"
+      # --locked fails if uv.lock is out of date with pyproject.toml.
+      - run: uv sync --locked
+      - run: uv run pytest
+
+  terraform:
+    name: Terraform checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.16.3"
+      - name: Formatting
+        run: terraform fmt -check -recursive terraform
+      # No Databricks login: this checks the code, not the live workspace.
+      - name: Validate dev and prod
+        run: |
+          for env in dev prod; do
+            terraform -chdir="terraform/environments/$env" init -backend=false -input=false
+            terraform -chdir="terraform/environments/$env" validate
+          done
+
+  dbt:
+    name: dbt build in PR schemas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Secrets aren't available to PRs from forks, so only run for this repo's branches.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      CI_CLIENT_ID: ${{ secrets.DATABRICKS_CI_CLIENT_ID }}
+      CI_CLIENT_SECRET: ${{ secrets.DATABRICKS_CI_CLIENT_SECRET }}
+      # This PR's own schemas: ci_pr_<number>_silver and ci_pr_<number>_gold.
+      DBT_CI_SCHEMA: ci_pr_${{ github.event.pull_request.number }}
+    defaults:
+      run:
+        working-directory: dbt
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-dbt-fusion
+      # Every model and test, built from dev bronze into this PR's schemas.
+      - run: dbt build --target ci

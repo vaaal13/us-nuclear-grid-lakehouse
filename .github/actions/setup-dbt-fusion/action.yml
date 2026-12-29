@@ -1,0 +1,29 @@
+name: Set up dbt Fusion
+description: Installs a pinned dbt Fusion release after checking its published SHA-256.
+
+inputs:
+  version:
+    description: dbt Fusion version, kept the same as local and Airflow.
+    default: "2.0.14"
+
+runs:
+  using: composite
+  steps:
+    - name: Download, verify and install dbt
+      shell: bash
+      env:
+        DBT_FUSION_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        case "$(uname -m)" in
+          x86_64) target=x86_64-unknown-linux-gnu ;;
+          aarch64) target=aarch64-unknown-linux-gnu ;;
+          *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+        esac
+        base="https://public.cdn.getdbt.com/fs/cli/fs-v${DBT_FUSION_VERSION}-${target}.tar.gz"
+        curl -fsSL -o "$RUNNER_TEMP/dbt.tar.gz" "$base"
+        echo "$(curl -fsSL "${base}.sha256" | cut -d' ' -f1)  $RUNNER_TEMP/dbt.tar.gz" | sha256sum -c -
+        mkdir -p "$RUNNER_TEMP/dbt-bin"
+        tar -xzf "$RUNNER_TEMP/dbt.tar.gz" -C "$RUNNER_TEMP/dbt-bin" dbt
+        echo "$RUNNER_TEMP/dbt-bin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/dbt-bin/dbt" --version

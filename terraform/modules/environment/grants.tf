@@ -5,6 +5,8 @@ locals {
   loader      = databricks_service_principal.loader.application_id
   transformer = databricks_service_principal.transformer.application_id
   reporter    = databricks_service_principal.reporter.application_id
+  # Empty when this environment has no CI identity.
+  ci = databricks_service_principal.ci[*].application_id
 
   read_schema  = ["USE_SCHEMA", "SELECT"]
   build_schema = ["USE_SCHEMA", "CREATE_TABLE", "SELECT", "MODIFY"]
@@ -26,6 +28,15 @@ resource "databricks_grants" "catalog" {
   grant {
     principal  = local.reporter
     privileges = ["USE_CATALOG"]
+  }
+
+  # CI creates its own per-PR schemas in this catalog.
+  dynamic "grant" {
+    for_each = local.ci
+    content {
+      principal  = grant.value
+      privileges = ["USE_CATALOG", "CREATE_SCHEMA"]
+    }
   }
 }
 
@@ -49,6 +60,14 @@ resource "databricks_grants" "bronze" {
   grant {
     principal  = local.transformer
     privileges = local.read_schema
+  }
+
+  dynamic "grant" {
+    for_each = local.ci
+    content {
+      principal  = grant.value
+      privileges = local.read_schema
+    }
   }
 }
 
