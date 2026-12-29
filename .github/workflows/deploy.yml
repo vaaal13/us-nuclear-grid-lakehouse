@@ -10,6 +10,7 @@ on:
       - "dbt/**"
       - ".github/workflows/deploy.yml"
       - ".github/actions/setup-dbt-fusion/**"
+      - ".github/actions/require-env/**"
   # Lets you rerun a deploy by hand from the Actions tab.
   workflow_dispatch:
 
@@ -37,6 +38,10 @@ jobs:
         working-directory: dbt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Fail in seconds, not minutes, if a secret is missing.
+      - uses: ./.github/actions/require-env
+        with:
+          names: DATABRICKS_HOST TRANSFORMER_CLIENT_ID TRANSFORMER_CLIENT_SECRET
       - uses: ./.github/actions/setup-dbt-fusion
       # Same models and tests CI just passed, now built in nuclear_prod.
       - run: dbt build --target prod

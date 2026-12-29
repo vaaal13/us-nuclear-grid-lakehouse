@@ -1,0 +1,27 @@
+name: Require settings
+description: >-
+  Fails straight away if any named environment variable is empty, such as a
+  GitHub secret that was never added. Without this, dbt falls back to a
+  browser login that no one can complete and only fails after minutes.
+
+inputs:
+  names:
+    description: Space-separated names of the environment variables that must be set.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Check required settings are set
+      shell: bash
+      env:
+        REQUIRED_NAMES: ${{ inputs.names }}
+      run: |
+        missing=0
+        for name in $REQUIRED_NAMES; do
+          if [ -z "${!name:-}" ]; then
+            echo "::error::$name is empty. Add it as a GitHub secret for this repository or environment."
+            missing=1
+          fi
+        done
+        exit "$missing"

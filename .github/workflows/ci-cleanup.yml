@@ -25,5 +25,9 @@ jobs:
         working-directory: dbt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Fail in seconds, not minutes, if a secret is missing.
+      - uses: ./.github/actions/require-env
+        with:
+          names: DATABRICKS_HOST CI_CLIENT_ID CI_CLIENT_SECRET
       - uses: ./.github/actions/setup-dbt-fusion
       - run: dbt run-operation drop_ci_schemas --target ci
